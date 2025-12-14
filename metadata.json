@@ -1,0 +1,7 @@
+{
+  "name": "Hinode Sales Booster",
+  "description": "Um gerador de estratégias de vendas diárias para consultores Hinode, utilizando IA para criar scripts persuasivos e ideias criativas para vender perfumes.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}

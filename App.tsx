@@ -6,7 +6,7 @@ import { StrategyCard } from './components/StrategyCard';
 import { HistoryItem } from './components/HistoryItem';
 import { VoiceControl } from './components/VoiceControl';
 import { HINODE_CATALOG } from './data/catalog';
-import { Gem, History, Sparkles, Filter, Heart, AlignLeft, AlignJustify, AlignCenter, Search, Download, Upload, ChevronRight, Users, Check, Eraser, AlertCircle, MessageSquarePlus, Info } from 'lucide-react';
+import { Gem, History, Sparkles, Filter, Heart, AlignLeft, AlignJustify, AlignCenter, Search, Download, Upload, ChevronRight, Users, Check, Eraser, AlertCircle, MessageSquarePlus, Info, Loader2 } from 'lucide-react';
 
 const getStrategyDescription = (type: StrategyType) => {
   switch (type) {
@@ -25,6 +25,7 @@ const getStrategyDescription = (type: StrategyType) => {
 
 const App: React.FC = () => {
   const [loading, setLoading] = useState(false);
+  const [loadingProgress, setLoadingProgress] = useState(0); // New state for progress bar
   const [currentStrategy, setCurrentStrategy] = useState<SalesStrategy | null>(null);
   const [history, setHistory] = useState<SalesStrategy[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -84,10 +85,24 @@ const App: React.FC = () => {
     const errors: { perfume?: string; audience?: string } = {};
     let isValid = true;
 
-    // Validate Perfume: If provided, must be at least 2 chars
-    if (perfumeName.length > 0 && perfumeName.trim().length < 2) {
-      errors.perfume = "Nome muito curto. Digite pelo menos 2 letras.";
-      isValid = false;
+    // Validate Perfume: If provided, check length AND existence in catalog
+    if (perfumeName.length > 0) {
+      const trimmedName = perfumeName.trim();
+      
+      if (trimmedName.length < 2) {
+        errors.perfume = "Nome muito curto. Digite pelo menos 2 letras.";
+        isValid = false;
+      } else {
+        // Check if the entered name exists in the catalog (case-insensitive)
+        const existsInCatalog = HINODE_CATALOG.some(
+          p => p.toLowerCase() === trimmedName.toLowerCase()
+        );
+
+        if (!existsInCatalog) {
+          errors.perfume = "Perfume não encontrado. Verifique a grafia ou selecione da lista.";
+          isValid = false;
+        }
+      }
     }
 
     // Validate Audience: If provided, must be at least 3 chars
@@ -102,9 +117,21 @@ const App: React.FC = () => {
 
   const performGeneration = async (type: StrategyType, customContext?: string) => {
     setLoading(true);
+    setLoadingProgress(0); // Reset progress
     setError(null);
     setShowSuccessMessage(false);
     setLastVoiceInput(customContext || null);
+
+    // Simulate progress
+    const progressInterval = setInterval(() => {
+      setLoadingProgress((prev) => {
+        // Go fast at first, then slow down as we approach 90%
+        if (prev >= 90) return 90;
+        const remaining = 90 - prev;
+        const increment = Math.max(0.5, remaining / 10);
+        return prev + increment;
+      });
+    }, 200);
 
     try {
       // Pass the new state variables to the service (trimming inputs)
@@ -120,6 +147,13 @@ const App: React.FC = () => {
       // Inject the selected type into the strategy object for history tracking
       const strategyWithMeta = { ...strategy, type: type };
       
+      // Complete the progress bar visually before showing content
+      clearInterval(progressInterval);
+      setLoadingProgress(100);
+      
+      // Small delay to let user see 100%
+      await new Promise(resolve => setTimeout(resolve, 600));
+
       setCurrentStrategy(strategyWithMeta);
       setHistory(prev => [strategyWithMeta, ...prev].slice(0, 50)); // Keep last 50
 
@@ -138,7 +172,9 @@ const App: React.FC = () => {
       console.error(err);
       setError("Não foi possível gerar a estratégia agora. Verifique sua chave API ou tente novamente.");
     } finally {
+      clearInterval(progressInterval);
       setLoading(false);
+      setLoadingProgress(0);
     }
   };
 
@@ -270,7 +306,7 @@ const App: React.FC = () => {
   });
 
   return (
-    <div className="min-h-screen bg-[#121212] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-gray-900 via-[#121212] to-black text-white font-sans selection:bg-yellow-500/30">
+    <div className="min-h-screen bg-[#121212] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-gray-900 via-[#121212] to-black text-white font-sans selection:bg-yellow-500/30 relative">
       
       {/* Navbar */}
       <nav className="border-b border-gray-800 bg-black/50 backdrop-blur-lg sticky top-0 z-50">
@@ -349,9 +385,9 @@ const App: React.FC = () => {
                     />
                   </div>
                   {validationErrors.perfume && (
-                    <div className="absolute -bottom-5 left-0 text-xs text-red-400 flex items-center gap-1 animate-fade-in">
-                      <AlertCircle size={10} />
-                      {validationErrors.perfume}
+                    <div className="absolute top-full mt-1 left-0 text-xs text-red-400 flex items-center gap-1 animate-fade-in z-40 bg-gray-900/95 px-2 py-1 rounded border border-red-500/30">
+                      <AlertCircle size={10} className="shrink-0" />
+                      <span>{validationErrors.perfume}</span>
                     </div>
                   )}
                   
@@ -402,9 +438,9 @@ const App: React.FC = () => {
                     />
                    </div>
                    {validationErrors.audience && (
-                    <div className="absolute -bottom-5 left-0 text-xs text-red-400 flex items-center gap-1 animate-fade-in">
-                      <AlertCircle size={10} />
-                      {validationErrors.audience}
+                    <div className="absolute top-full mt-1 left-0 text-xs text-red-400 flex items-center gap-1 animate-fade-in z-40 bg-gray-900/95 px-2 py-1 rounded border border-red-500/30">
+                      <AlertCircle size={10} className="shrink-0" />
+                      <span>{validationErrors.audience}</span>
                     </div>
                   )}
                 </div>
@@ -679,6 +715,35 @@ const App: React.FC = () => {
 
       </main>
       
+      {/* Floating Loading Bar */}
+      {loading && (
+        <div className="fixed bottom-8 left-1/2 transform -translate-x-1/2 w-[90%] max-w-md z-50 animate-fade-in-up">
+           <div className="bg-gray-900/80 backdrop-blur-md border border-yellow-500/30 rounded-2xl p-4 shadow-[0_10px_40px_-10px_rgba(0,0,0,0.8)] shadow-yellow-900/10 flex flex-col gap-3 relative overflow-hidden">
+              {/* Highlight Glow */}
+              <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-yellow-500/50 to-transparent"></div>
+              
+              <div className="flex justify-between items-end text-sm">
+                 <div className="flex items-center gap-2 text-yellow-400 font-medium animate-pulse">
+                   <Loader2 size={16} className="animate-spin" />
+                   <span>
+                     {loadingProgress < 30 ? "Analisando perfil..." :
+                      loadingProgress < 60 ? "Criando copy persuasiva..." :
+                      loadingProgress < 85 ? "Aplicando gatilhos mentais..." :
+                      "Finalizando estratégia..."}
+                   </span>
+                 </div>
+                 <span className="text-gray-400 font-mono font-bold">{Math.round(loadingProgress)}%</span>
+              </div>
+              <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                 <div 
+                   className="h-full bg-gradient-to-r from-yellow-600 to-yellow-400 shadow-[0_0_10px_rgba(234,179,8,0.5)] transition-all duration-300 ease-out rounded-full"
+                   style={{ width: `${loadingProgress}%` }}
+                 />
+              </div>
+           </div>
+        </div>
+      )}
+
       {/* Footer */}
       <footer className="border-t border-gray-800 mt-12 bg-black py-8">
         <div className="max-w-6xl mx-auto px-4 text-center">
